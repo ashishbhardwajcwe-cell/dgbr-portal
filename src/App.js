@@ -1,18 +1,25 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 
-// ─── Persistent Storage Helper ───
+// ─── Persistent Storage Helper (localStorage) ───
 const DB = {
   async get(key) {
-    try { const r = await window.storage.get(key); return r ? JSON.parse(r.value) : null; } catch { return null; }
+    try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch { return null; }
   },
   async set(key, val) {
-    try { await window.storage.set(key, JSON.stringify(val)); } catch (e) { console.error("Storage error:", e); }
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { console.error("Storage error:", e); }
   },
   async list(prefix) {
-    try { const r = await window.storage.list(prefix); return r?.keys || []; } catch { return []; }
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!prefix || k.startsWith(prefix)) keys.push(k);
+      }
+      return keys;
+    } catch { return []; }
   },
   async delete(key) {
-    try { await window.storage.delete(key); } catch {}
+    try { localStorage.removeItem(key); } catch {}
   }
 };
 
@@ -43,7 +50,6 @@ const WEATHER_CONDITIONS = [
   "Landslide", "Road Blocked", "Fog/Low Visibility", "Extreme Cold"
 ];
 
-const MONTHS = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
 
 const DEMO_PROJECTS = [
   { id: "proj_beacon", name: "Project Beacon", road: "Tezpur-Tawang Road (NH-13)", zone: "Eastern", password: "beacon123", color: "#E85D3A" },
@@ -104,8 +110,6 @@ function generateTargets(projectId) {
 function BarChart({ data, labels, colors, height = 200, title }) {
   const max = Math.max(...data.map(d => Math.max(...(Array.isArray(d) ? d : [d]))), 1);
   const isGrouped = Array.isArray(data[0]);
-  const barCount = labels.length;
-  const groupWidth = 100 / barCount;
 
   return (
     <div style={{ marginBottom: 24 }}>
@@ -425,7 +429,6 @@ function ProjectDashboard({ user, allData, allTargets, allRoads, onSave, onLogou
   const project = DEMO_PROJECTS.find(p => p.id === pid);
 
   const today = new Date().toISOString().split("T")[0];
-  const todayEntry = entries.find(e => e.date === today);
 
   // Daily entry form state
   const [formWork, setFormWork] = useState({});
@@ -907,7 +910,6 @@ function DGBRDashboard({ user, allData, allTargets, allRoads, onLogout }) {
             {/* Per-Project Cards */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
               {projectStats.map(proj => {
-                const totalWork = Object.values(proj.totals).reduce((s, v) => s + v, 0);
                 return (
                   <div key={proj.id} style={{
                     background: "var(--bg-secondary)", borderRadius: 12, border: "1px solid var(--border-light)",
